@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#10141f">
+<title>LABMIX - Laberinto</title>
+<meta name="claude:search" content="LABMIX, juego de laberintos con modos, niveles desbloqueables, vidas, monedas, habilidades y tienda de personajes. Se juega con teclado, gestos o botones.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--fondo:#e6eaf2;--texto:#172033;--camino:#f8f9fc;--seto:#35476b;--foco:#0f8f8a;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--fondo:#10141f;--texto:#e4e9f5;--camino:#1b2233;--seto:#8497c4}}
+:root[data-theme="dark"]{color-scheme:dark;--fondo:#10141f;--texto:#e4e9f5;--camino:#1b2233;--seto:#8497c4}
+*{box-sizing:inherit}
+body{margin:0;background:var(--fondo);color:var(--texto);font:16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px;text-align:center}
+[hidden]{display:none!important}
+h1{margin:0 0 10px;font-size:2rem;letter-spacing:.04em}
+.fila{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin:8px 0}
+button,select,input{font:inherit;color:var(--texto);background:var(--fondo);border:2px solid var(--seto);border-radius:10px;padding:6px 12px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+.activo{background:var(--seto);color:var(--fondo)}
+:focus-visible{outline:3px solid var(--foco);outline-offset:2px}
+#acceso{max-width:340px;margin:24px auto;display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:22px;background:var(--camino);box-shadow:0 18px 45px #0004;animation:entra .6s ease}
+@keyframes entra{from{opacity:0;transform:translateY(24px) scale(.96)}}
+@keyframes niega{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+#acceso.error{animation:niega .3s}
+.tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid #8885}
+.tabs button{border:0;background:none}
+.tabs i{position:absolute;bottom:-2px;left:0;width:50%;height:3px;background:var(--foco);transition:transform .3s}
+#acceso.alta .tabs i{transform:translateX(100%)}
+#acceso input{width:100%;padding:11px 14px;transition:border-color .2s,box-shadow .2s}
+#acceso input:focus{border-color:var(--foco);box-shadow:0 0 0 4px #0f8f8a44;outline:0}
+.caja{max-height:0;opacity:0;visibility:hidden;overflow:hidden;margin-bottom:-12px;transition:.35s}
+#acceso.alta .caja{max-height:56px;opacity:1;visibility:visible;margin:0}
+#enviar{background:var(--foco);border-color:var(--foco);color:#fff;font-weight:600;padding:11px}
+#modos button{width:102px;min-height:66px;padding:4px;transition:transform .2s}
+#modos button:hover{transform:translateY(-3px)}
+#modos small{display:block;font-size:.72rem;line-height:1.1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+canvas{display:block;margin:auto;width:min(100%,600px,max(280px,100vh - 260px));aspect-ratio:1;border-radius:12px;touch-action:none}
+.campo{display:flex;flex-direction:column;gap:10px;align-items:center}
+.campo>canvas{flex:none}
+.lado{display:flex;flex-direction:column;gap:12px;align-items:center}
+.hab{display:flex;gap:10px;justify-content:center}
+.hab button{width:76px;height:76px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:14px}
+.hab svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hab small{font-size:.8rem;line-height:1.2}
+#msg{margin:6px 0;min-height:1.4em}
+h1{font-size:1.6rem}
+@media(min-width:820px){.campo{flex-direction:row;justify-content:center;gap:24px}.campo>canvas{margin:0;width:min(600px,100vw - 340px,max(320px,100vh - 260px))}}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-width:520px;margin:auto}
+.rejilla button{min-height:72px}
+.pad{display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center}
+.pad button{height:48px;touch-action:manipulation}
+[data-d="0"]{grid-column:2}[data-d="3"]{grid-column:1}
+.ic{width:18px;height:18px;vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.moneda{fill:#f5b700;stroke:#9a6a00}
+.vida{fill:#ef476f;stroke:#ef476f;animation:late 1.2s infinite}.vida.no{fill:none;opacity:.35;animation:none}
+@keyframes late{15%{transform:scale(1.18)}30%{transform:scale(1)}}
+#info{display:flex;justify-content:center;gap:16px;flex-wrap:wrap;font-weight:600}
+h1{display:flex;justify-content:center;align-items:center;gap:10px}
+h1 svg{width:42px;height:42px;fill:none;stroke:var(--foco);stroke-width:2.4;stroke-linecap:round;stroke-dasharray:130;animation:traza 2.4s ease both}
+@keyframes traza{from{stroke-dashoffset:130}}
+button{transition:transform .15s,box-shadow .2s,background .2s}
+button:not(:disabled):hover{box-shadow:0 6px 16px #0003;transform:translateY(-2px)}
+button:not(:disabled):active{transform:scale(.94)}
+section{animation:entra .4s ease}
+#modos .ic{display:block;margin:auto;width:24px;height:24px}
+.rejilla .ic.grande{display:block;margin:0 auto 4px;width:38px;height:38px;fill:currentColor;stroke:none;fill-rule:evenodd}
+.golpe{animation:niega .12s 4}
+.cae{position:fixed;top:-30px;width:22px;height:22px;pointer-events:none;animation:cae 1.6s ease-in forwards}
+@keyframes cae{to{transform:translateY(105vh) rotateY(900deg)}}
+</style>
+</head>
+<body>
+<h1><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 36V4h32v32H12V12h16v16h-8v-8"/></svg>LABMIX - Laberinto</h1>
+
+<div id="acceso">
+  <div class="tabs"><button id="tEntrar">Iniciar sesión</button><button id="tCrear">Crear cuenta</button><i></i></div>
+  <div class="caja"><input id="nombre" placeholder="Nombre de usuario" autocomplete="username"></div>
+  <input id="correo" type="email" placeholder="Correo" autocomplete="email">
+  <input id="clave" type="password" placeholder="Contraseña (mínimo 6)">
+  <button id="enviar">Entrar</button>
+  <button id="invitado">Jugar como invitado</button>
+  <p id="aviso" role="status">La cuenta se guarda solo en este navegador. No uses una contraseña real.</p>
+</div>
+
+<main id="app" hidden>
+<div class="fila"><span id="quien"></span><button id="salir">Cerrar sesión</button></div>
+<nav class="fila">
+  <button data-v="juego">Jugar</button><button data-v="niveles">Niveles</button><button data-v="tienda">Tienda</button>
+</nav>
+
+<section id="juego">
+  <div id="modos" class="fila"></div>
+  <div class="fila">
+    <select hidden id="modo" aria-label="Modo"><option value="clasico">Clásico</option><option value="trampas">Trampas</option><option value="caza" selected>Persecución</option><option value="extremo">Extremo</option><option value="portal">Doble portal</option><option value="contra">Contrarreloj</option></select>
+    <select id="tam" aria-label="Tamaño"><option value="9">Fácil</option><option value="13" selected>Medio</option><option value="17">Difícil</option></select>
+    <button id="nuevo">Nuevo laberinto</button>
+  </div>
+  <div id="info"></div>
+  <p id="msg" role="status"></p>
+  <div class="campo">
+  <canvas id="c" width="690" height="690" aria-label="Laberinto"></canvas>
+  <div class="lado">
+  <div class="hab">
+    <button id="salto" title="Saltar 10 pasos (S)" aria-label="Saltar 10 pasos, 50 monedas, tecla S"><svg viewBox="0 0 24 24"><path d="M4 18C6 7 15 5 19 14M19 14l1-6M19 14l-6-1M3 21h18"/></svg><small>50 <svg class="ic moneda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/></svg> · S</small></button>
+    <button id="luz" title="Pista dorada (P)" aria-label="Pista dorada, 100 monedas, tecla P"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 11c.4.4.5 1 .5 1.5h6c0-.5.1-1.100.5-1.500A6 6 0 0 0 12 3z"/></svg><small>100 <svg class="ic moneda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/></svg> · P</small></button>
+    <button id="otra" title="Reintentar (R)" aria-label="Reintentar, gratis, tecla R"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5"/></svg><small>Gratis · R</small></button>
+  </div>
+  <button id="sig" hidden>Siguiente nivel</button>
+  <div class="pad">
+    <button data-d="0" aria-label="Arriba"><svg class="ic" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button data-d="3" aria-label="Izquierda"><svg class="ic" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button data-d="2" aria-label="Abajo"><svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-d="1" aria-label="Derecha"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+  </div>
+  </div>
+</section>
+<section id="niveles" hidden><p>Supera un nivel para desbloquear el siguiente.</p><div id="lista" class="rejilla"></div></section>
+<section id="tienda" hidden><p>Personajes</p><div id="skins" class="rejilla"></div><p>Temas (fondo, laberinto y enemigos)</p><div id="temas" class="rejilla"></div></section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const c=$('c'),ctx=c.getContext('2d');
+const D=[[0,-1],[1,0],[0,1],[-1,0]];
+const ICO={moneda:'M12 3a9 9 0 1 0 .1 0zM12 8v8',vida:'M12 20C2 13 3 5 8 5c2 0 3 1 4 3 1-2 2-3 4-3 5 0 6 8-4 15z',reloj:'M12 4a8 8 0 1 0 .1 0zM12 8v4l3 2',pasos:'M8 4v8M8 16v2M16 8v6M16 18v2',cambio:'M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5',candado:'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',ok:'M5 13l4 4L19 7',
+clasico:'M4 4h16v16H9V9h7v6',trampas:'M3 19l4-12 4 12 3-10 4 10z',caza:'M5 21V11a7 7 0 0 1 14 0v10l-3-2-2 2-2-2-2 2-2-2zM9 11h.1M15 11h.1',extremo:'M12 3c1 5 7 6 6 12a6 6 0 0 1-12 0c0-3 2-4 3-6 1 2 2 2 2 2s2-3 1-8z',portal:'M12 12a2 2 0 1 1 2 2 5 5 0 1 1 3-7 8 8 0 1 1-12 1',contra:'M6 3h12M6 21h12M7 3c0 7 10 11 10 18M17 3c0 7-10 11-10 18'};
+const icono=(k,cl='')=>`<svg class="ic ${cl}" viewBox="0 0 24 24"><path d="${ICO[k]}"/></svg>`;
+const ORO=icono('moneda','moneda');
+const SKINS=[['explorador','Explorador',0,'M12 2l4 10-4 10-4-10z'],['robot','Robot',100,'M4 8h16v12H4zM11 3h2v5h-2zM7 11v4h3v-4zM14 11v4h3v-4z'],['gato','Gato',200,'M4 3l5 5h6l5-5v12a8 6 0 0 1-16 0zM8 11v3h2v-3zM14 11v3h2v-3z'],['alien','Alien',350,'M12 2c6 0 9 4 9 8 0 6-6 12-9 12S3 16 3 10c0-4 3-8 9-8zM6 11c0 3 2 5 5 5 0-3-2-5-5-5zM18 11c-3 0-5 2-5 5 3 0 5-2 5-5z'],['dragon','Dragón',500,'M2 9l7-2 2-5 3 5 8-1-5 5 5 4-8 1-2 7-3-7-7 1 5-4zM11 10v3h3v-3z'],['cohete','Cohete',700,'M12 1c5 4 5 9 4 14l4 4v4l-6-3h-4l-6 3v-4l4-4C7 10 7 5 12 1zM10 7v4h4V7z']];
+// Convierte los personajes guardados con la versión anterior
+const VIEJOS={'\u{1F9ED}':'explorador','\u{1F916}':'robot','\u{1F431}':'gato','\u{1F47D}':'alien','\u{1F432}':'dragon','\u{1F680}':'cohete'};
+function migrar(){perfil.skin=VIEJOS[perfil.skin]||perfil.skin;perfil.skins=perfil.skins.map(k=>VIEJOS[k]||k)}
+function lluvia(){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  for(let i=0;i<20;i++){
+    const d=document.createElement('div');d.className='cae';d.innerHTML=ORO;
+    d.style.left=Math.random()*95+'vw';d.style.animationDelay=Math.random()*.6+'s';
+    document.body.append(d);setTimeout(()=>d.remove(),2400);
+  }
+}
+const AYUDA={clasico:'Llega al portal.',trampas:'Cruza los pinchos cuando estén bajos.',caza:'Las sombras salen a los 4 s.',extremo:'Pinchos y sombras a la vez.',portal:'No todos los portales son la salida.',contra:'El mapa cambia cada 15 s y conservas tu avance correcto.'};
+// nombre, precio, fondo, texto, camino, muros, enemigos
+const TEMAS=[['Clásico',0],['Bosque',150,'#0f2418','#e5f5e0','#1c3a26','#7ccf6b','#c2410c'],['Desierto',200,'#f6e3bd','#4a2c0f','#fff3d6','#b45309','#7f1d1d'],['Neón',350,'#0a0618','#f5e9ff','#150d2e','#e879f9','#22d3ee'],['Hielo',300,'#dff4ff','#0b3552','#f5fcff','#0284c7','#4338ca'],['Lava',450,'#1c0a08','#ffe7d6','#2e1310','#f97316','#dc2626']];
+const tema=()=>TEMAS.find(q=>q[0]===perfil?.tema)||TEMAS[0];
+function pintar(){
+  const q=tema();
+  ['fondo','texto','camino','seto'].forEach((k,i)=>q[2]?document.documentElement.style.setProperty('--'+k,q[i+2]):document.documentElement.style.removeProperty('--'+k));
+}
+
+/* ---------- Cuentas (locales, solo en este navegador) ---------- */
+let memoria={},yo=null,perfil;
+function cargar(){try{return JSON.parse(localStorage.getItem('labmix'))||memoria}catch(e){return memoria}}
+let nube=null,sync=Promise.resolve(),pendiente;
+async function idDe(correo){
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(correo));
+  return 'c'+Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+}
+function salvar(){
+  if(!yo)return; // el invitado no se guarda
+  perfil.correo=yo;perfil.t=Date.now();
+  const t=cargar();t[yo]=perfil;memoria=t;
+  try{localStorage.setItem('labmix',JSON.stringify(t))}catch(e){}
+  if(nube){
+    clearTimeout(pendiente);
+    pendiente=setTimeout(async()=>{try{await nube.doc(await idDe(yo)).set({p:JSON.stringify(perfil)})}catch(e){}},800);
+  }
+}
+const nuevoPerfil=nombre=>({nombre,oro:0,skins:['explorador'],skin:'explorador',abierto:0,rec:{}});
+async function cifrar(texto,sal){
+  const e=new TextEncoder();
+  const k=await crypto.subtle.importKey('raw',e.encode(texto),'PBKDF2',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:e.encode(sal),iterations:100000},k,256);
+  return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function acceder(crear){
+  const correo=$('correo').value.trim().toLowerCase(),clave=$('clave').value,nombre=$('nombre').value.trim();
+  const di=t=>{$('aviso').textContent=t;const a=$('acceso');a.classList.remove('error');void a.offsetWidth;a.classList.add('error')};
+  if(!/^\S+@\S+\.\S+$/.test(correo))return di('Escribe un correo válido.');
+  if(clave.length<6)return di('La contraseña necesita al menos 6 caracteres.');
+  await Promise.race([sync,new Promise(q=>setTimeout(q,4000))]);
+  const todos=cargar(),h=await cifrar(clave,correo);
+  if(crear){
+    if(todos[correo])return di('Ese correo ya tiene cuenta. Inicia sesión.');
+    if(!nombre)return di('Escribe un nombre de usuario.');
+    yo=correo;perfil={...nuevoPerfil(nombre),h};salvar();
+  }else{
+    if(!todos[correo]||todos[correo].h!==h)return di('Correo o contraseña incorrectos.');
+    yo=correo;perfil=todos[correo];
+  }
+  abrir();
+}
+function abrir(){
+  $('clave').value='';$('acceso').hidden=true;$('app').hidden=false;
+  migrar();pintar();ver('juego');libre();
+}
+
+/* ---------- Laberinto ---------- */
+let moneda,sigMoneda,cambio,pasos,n,modo,lvl,celdas,x,y,tiempo,vidas,fin,jugando,rastro,trampas,enemigos,falso,gigante,union,sigAzul,sigNegra,pista,aturdido,seguro;
+function generar(){
+  celdas=Array.from({length:n*n},()=>({muros:[1,1,1,1],vista:false}));
+  const pila=[[0,0]];celdas[0].vista=true;
+  while(pila.length){
+    const [cx,cy]=pila[pila.length-1];
+    const op=D.map((d,i)=>[cx+d[0],cy+d[1],i]).filter(([a,b])=>a>=0&&b>=0&&a<n&&b<n&&!celdas[b*n+a].vista);
+    if(!op.length){pila.pop();continue}
+    const [a,b,i]=op[Math.random()*op.length|0];
+    celdas[cy*n+cx].muros[i]=0;celdas[b*n+a].muros[(i+2)%4]=0;celdas[b*n+a].vista=true;
+    pila.push([a,b]);
+  }
+}
+const vecinos=i=>D.map((d,k)=>celdas[i].muros[k]?-1:i+d[0]+d[1]*n).filter(j=>j>=0);
+function ruta(de,a){
+  const prev={[de]:-1},cola=[de];
+  for(const i of cola)for(const j of vecinos(i))if(!(j in prev)){prev[j]=i;cola.push(j)}
+  const r=[];for(let i=a;i!==de;i=prev[i])r.unshift(i);
+  return r;
+}
+const meta=()=>n*n-1;
+const fase=k=>(tiempo+k*.7)%2.4;
+const arriba=i=>trampas.has(i)&&fase(trampas.get(i))>1.5;
+function ponerTrampas(){
+  trampas=new Map();
+  if(!['trampas','extremo','contra'].includes(modo))return;
+  const r=ruta(0,meta());
+  for(let i=4,k=0;i<r.length-2;i+=7)trampas.set(r[i],k++);
+}
+const libre=()=>iniciar(+$('tam').value,$('modo').value,-1);
+function nivel(i){ver('juego');iniciar(7+i,['clasico','trampas','caza','extremo'][i/3|0],i)}
+function iniciar(tam,m,i){
+  n=tam;modo=m;lvl=i;gigante=false;
+  falso=m==='portal'?n-1:-1;
+  do generar();while(falso>=0&&ruta(0,meta()).includes(falso));
+  ponerTrampas();reiniciar();
+}
+const sombras=espera=>['caza','extremo','portal'].includes(modo)?[{i:0,sale:espera,cada:.55},{i:0,sale:espera+5,cada:.46}]:[];
+function reiniciar(){
+  x=y=tiempo=aturdido=seguro=pista=pasos=0;vidas=3;fin=jugando=false;moneda=null;sigMoneda=3;cambio=15;rastro=new Set([0]);
+  enemigos=sombras(4);sigAzul=8;sigNegra=12;
+  $('sig').hidden=true;
+  $('msg').textContent=(lvl>=0?`Nivel ${lvl+1}. `:'')+(gigante?'Nivel extremo: cuidado con las sombras negras.':AYUDA[modo]);
+  marcador();
+}
+function cruzar(){
+  gigante=true;falso=-1;n=23;generar();trampas=new Map();
+  const via=[0,...ruta(0,meta())],cola=[...via];
+  union={};via.forEach((q,k)=>union[q]=k);
+  for(const i of cola)for(const j of vecinos(i))if(!(j in union)){union[j]=union[i];cola.push(j)}
+  const v=vidas;reiniciar();vidas=v;marcador();
+}
+// Las sombras nuevas solo nacen detrás de ti: no cierran la ruta correcta
+function nacer(min,max,extra){
+  const p=y*n+x,dist={[p]:0},cola=[p];
+  for(const i of cola)if(dist[i]<max)for(const j of vecinos(i))if(!(j in dist)){dist[j]=dist[i]+1;cola.push(j)}
+  const op=cola.filter(q=>union[q]<union[p]&&dist[q]>=min);
+  if(!op.length)return false;
+  enemigos.push({i:op[Math.random()*op.length|0],sale:tiempo+1,...extra});
+  return true;
+}
+function oleadas(){
+  enemigos=enemigos.filter(e=>!e.muere||tiempo<e.muere);
+  if(tiempo>=sigAzul&&enemigos.filter(e=>!e.negra).length<4&&nacer(12,20,{cada:.52}))sigAzul=tiempo+7;
+  if(tiempo>=sigNegra&&nacer(9,11,{cada:.34,negra:true,muere:tiempo+8}))sigNegra=tiempo+10;
+}
+function cambiarMapa(){
+  // Solo cuenta el avance por la ruta correcta; los desvíos no suman
+  const buena=new Set(ruta(0,meta())),k=ruta(0,y*n+x).filter(q=>buena.has(q)).length;
+  let r,i=0;
+  do{generar();r=[0,...ruta(0,meta())]}while(r.length<k+6&&++i<300);
+  ponerTrampas();
+  let j=Math.max(0,Math.min(k,r.length-4));
+  while(j>0&&trampas.has(r[j]))j--;
+  x=r[j]%n;y=r[j]/n|0;rastro=new Set(r.slice(0,j+1));pista=0;seguro=tiempo+1.5;
+  $('msg').textContent=`¡Cambió el mapa! Conservas ${j} pasos correctos.`;
+}
+// Contrarreloj y monedas con tiempo límite (Extremo en tamaño difícil)
+function extras(){
+  if(fin)return;
+  if(modo==='contra'&&tiempo>=cambio){cambio+=15;cambiarMapa()}
+  if(modo!=='extremo'||n<16)return;
+  const p=y*n+x;
+  if(moneda&&moneda.i===p){perfil.oro+=15;salvar();moneda=null;$('msg').textContent='+15 monedas'}
+  if(moneda&&tiempo>=moneda.fin)moneda=null;
+  if(!moneda&&tiempo>=sigMoneda){
+    const d={[p]:0},cola=[p];
+    for(const i of cola)if(d[i]<12)for(const q of vecinos(i))if(!(q in d)){d[q]=d[i]+1;cola.push(q)}
+    const op=cola.filter(q=>d[q]>=4);
+    moneda={i:op[Math.random()*op.length|0],fin:tiempo+8};sigMoneda=tiempo+12;
+  }
+}
+function perder(que){
+  vidas--;
+  c.classList.remove('golpe');void c.offsetWidth;c.classList.add('golpe');
+  if(vidas<=0){fin=true;$('msg').textContent=que+' Sin vidas. Pulsa «Reintentar».';return}
+  aturdido=tiempo+2.5;seguro=tiempo+4;
+  enemigos=sombras(tiempo+5);sigAzul=tiempo+8;sigNegra=tiempo+10;
+  $('msg').textContent=que+' Pierdes una vida, espera a que deje de parpadear.';
+}
+function revisar(){
+  if(fin||tiempo<seguro)return;
+  const p=y*n+x;
+  if(arriba(p))perder('Pinchos.');
+  else if(enemigos.some(e=>tiempo>=e.sale&&e.i===p))perder('Una sombra te atrapó.');
+}
+function llegar(){
+  const p=y*n+x;
+  if(fin)return;
+  if(p===falso){cruzar();return}
+  if(p!==meta())return;
+  fin=true;
+  const mult={clasico:1,trampas:1.5,caza:1.5,extremo:2,portal:1.5,contra:2}[modo];
+  const premio=lvl>=0?20+lvl*10:gigante?250:Math.round(({9:20,13:40,17:70})[n]*mult);
+  const k=lvl>=0?'L'+lvl:modo+n,r=perfil.rec[k];
+  if(!r||tiempo<r)perfil.rec[k]=tiempo;
+  perfil.oro+=premio;
+  if(lvl>=0){perfil.abierto=Math.max(perfil.abierto,lvl+1);$('sig').hidden=lvl>=11}
+  salvar();lluvia();
+  $('msg').textContent=`¡Escapaste! Ganas ${premio} monedas.`;
+}
+function mover(d){
+  if(fin||tiempo<aturdido||celdas[y*n+x].muros[d])return;
+  jugando=true;pasos++;x+=D[d][0];y+=D[d][1];rastro.add(y*n+x);
+  revisar();llegar();marcador();
+}
+function gastar(costo){
+  if(fin||tiempo<aturdido)return false;
+  if(perfil.oro<costo){$('msg').textContent=`Te faltan ${costo-perfil.oro} monedas.`;return false}
+  perfil.oro-=costo;salvar();return true;
+}
+$('salto').onclick=()=>{
+  if(!gastar(50))return;
+  const r=ruta(y*n+x,meta()).slice(0,10),p=r[r.length-1];
+  r.forEach(q=>rastro.add(q));x=p%n;y=p/n|0;jugando=true;seguro=tiempo+1.5;
+  llegar();marcador();
+};
+$('luz').onclick=()=>{if(tiempo>=pista&&gastar(100)){pista=tiempo+3;jugando=true;marcador()}};
+
+/* ---------- Dibujo ---------- */
+function circulo(px,py,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.arc(px,py,r,0,7);ctx.fill()}
+function portal(i,t,cols){
+  const a=8+(i%n+.5)*t,b=8+((i/n|0)+.5)*t;
+  cols.forEach((col,k)=>circulo(a,b,t*(.34-k*.11),col));
+  const g=performance.now()/500;
+  ctx.strokeStyle=cols[1];ctx.lineWidth=t*.07;
+  for(let k=0;k<3;k++){ctx.beginPath();ctx.arc(a,b,t*.43,g+k*2.1,g+k*2.1+1);ctx.stroke()}
+}
+function dibujar(){
+  const css=getComputedStyle(document.documentElement),v=k=>css.getPropertyValue(k),m=8,t=(c.width-m*2)/n;
+  const cx=i=>m+(i%n+.5)*t,cy=i=>m+((i/n|0)+.5)*t;
+  ctx.fillStyle=v('--camino');ctx.fillRect(0,0,c.width,c.height);
+  rastro.forEach(i=>circulo(cx(i),cy(i),t*.08,'#8b93a7'));
+  ctx.lineCap='round';ctx.lineJoin='round';
+  if(tiempo<pista&&!fin){
+    ctx.strokeStyle='#f5b700';ctx.lineWidth=t*.28;ctx.beginPath();ctx.moveTo(cx(y*n+x),cy(y*n+x));
+    ruta(y*n+x,meta()).forEach(i=>ctx.lineTo(cx(i),cy(i)));ctx.stroke();
+  }
+  ctx.strokeStyle=v('--seto');ctx.lineWidth=Math.max(4,t*.18);ctx.beginPath();
+  celdas.forEach((k,i)=>{
+    const a=cx(i)-t/2,b=cy(i)-t/2,p=[[a,b],[a+t,b],[a+t,b+t],[a,b+t]];
+    k.muros.forEach((hay,d)=>{if(hay){ctx.moveTo(...p[d]);ctx.lineTo(...p[(d+1)%4])}});
+  });
+  ctx.stroke();
+  trampas.forEach((k,i)=>{
+    const a=cx(i)-t/2,b=cy(i)-t/2,f=fase(k),h=f>1.5?.5:.15;
+    ctx.fillStyle=f>1.5?'#e5484d':f>1?'#f2a93b':'#8b93a755';ctx.beginPath();
+    for(let j=0;j<3;j++){const q=a+t*(.2+j*.2);ctx.moveTo(q,b+t*.75);ctx.lineTo(q+t*.1,b+t*(.75-h));ctx.lineTo(q+t*.2,b+t*.75)}
+    ctx.fill();
+  });
+  if(moneda){
+    const a=cx(moneda.i),b=cy(moneda.i);
+    circulo(a,b,t*.25,'#f5b700');circulo(a,b,t*.13,'#ffe28a');
+    ctx.strokeStyle='#f5b700';ctx.lineWidth=3;ctx.beginPath();ctx.arc(a,b,t*.38,0,Math.max(0,moneda.fin-tiempo)/8*6.283);ctx.stroke();
+  }
+  portal(meta(),t,['#0f8f8a','#4fd1c5','#d5fffa']);
+  if(falso>=0)portal(falso,t,['#1d4ed8','#60a5fa','#dbeafe']);
+  if(tiempo>=aturdido||(performance.now()/180|0)%2){
+    const i=y*n+x;
+    const sube=Math.sin(performance.now()/220)*t*.04,q=t*.54/24;
+    circulo(cx(i),cy(i)+t*.05,t*.36,'#0003');circulo(cx(i),cy(i)+sube,t*.36,'#f59e0b');
+    ctx.save();ctx.translate(cx(i)-12*q,cy(i)+sube-12*q);ctx.scale(q,q);ctx.fillStyle='#172033';
+    ctx.fill(new Path2D((SKINS.find(k=>k[0]===perfil.skin)||SKINS[0])[3]),'evenodd');ctx.restore();
+  }
+  enemigos.forEach(e=>{
+    if(tiempo<e.sale)return;
+    const a=cx(e.i),b=cy(e.i);
+    circulo(a,b,t*.32,e.negra?'#e5e7eb':tema()[6]||'#2563eb');
+    if(e.negra)circulo(a,b,t*.27,'#050505');
+    [-1,1].forEach(q=>circulo(a+q*t*.1,b-t*.05,t*.06,e.negra?'#ff3b3b':'#fff'));
+  });
+}
+function marcador(){
+  const h=$('info');
+  if(!h.firstChild)h.innerHTML=`<span id="hv"></span><span>${ORO} <b id="ho"></b></span><span>${icono('reloj')} <b id="ht"></b></span><span>${icono('pasos')} <b id="hp"></b></span><span id="hc">${icono('cambio')} <b id="hs"></b></span>`;
+  if($('hv').dataset.v!=vidas){$('hv').dataset.v=vidas;$('hv').innerHTML=[0,1,2].map(i=>icono('vida',i<vidas?'vida':'vida no')).join('')}
+  $('ho').textContent=perfil.oro;$('ht').textContent=tiempo.toFixed(1)+' s';$('hp').textContent=pasos;
+  $('hc').hidden=modo!=='contra';$('hs').textContent=Math.ceil(cambio-tiempo)+' s';
+  const nom=document.createElement('b');nom.textContent=perfil.nombre;
+  $('quien').replaceChildren(nom);$('quien').insertAdjacentHTML('beforeend',` ${ORO} ${perfil.oro}`);
+}
+
+/* ---------- Pantallas ---------- */
+function ver(v){
+  ['juego','niveles','tienda'].forEach(id=>$(id).hidden=id!==v);
+  document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('activo',b.dataset.v===v));
+  if(v==='niveles'){
+    $('lista').replaceChildren(...Array.from({length:12},(_,i)=>{
+      const b=document.createElement('button');
+      b.innerHTML=i<=perfil.abierto?`Nivel ${i+1} ${i<perfil.abierto?icono('ok'):''}`:`${icono('candado')} ${i+1}`;
+      b.disabled=i>perfil.abierto;b.onclick=()=>nivel(i);return b;
+    }));
+  }
+  if(v==='tienda'){
+    perfil.temas??=['Clásico'];
+    $('temas').replaceChildren(...TEMAS.map(q=>{
+      const [nom,precio]=q,b=document.createElement('button'),tengo=perfil.temas.includes(nom),usa=tema()===q;
+      b.innerHTML=`${nom}<br>${usa?'En uso':tengo?'Usar':precio+' '+ORO}`;
+      if(q[2])b.style.cssText=`background:${q[4]};color:${q[3]};border:6px solid ${q[5]};border-bottom-color:${q[6]}`;
+      b.disabled=!tengo&&perfil.oro<precio;
+      b.onclick=()=>{
+        if(!tengo){perfil.oro-=precio;perfil.temas.push(nom)}
+        perfil.tema=nom;salvar();pintar();marcador();ver('tienda');
+      };
+      return b;
+    }));
+    $('skins').replaceChildren(...SKINS.map(([e,nom,precio,forma])=>{
+      const b=document.createElement('button'),tengo=perfil.skins.includes(e);
+      b.innerHTML=`<svg class="ic grande" viewBox="0 0 24 24"><path d="${forma}"/></svg>${nom}<br>${perfil.skin===e?'En uso':tengo?'Usar':precio+' '+ORO}`;
+      b.disabled=!tengo&&perfil.oro<precio;
+      b.onclick=()=>{
+        if(!tengo){perfil.oro-=precio;perfil.skins.push(e)}
+        perfil.skin=e;salvar();marcador();ver('tienda');
+      };
+      return b;
+    }));
+  }
+}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>ver(b.dataset.v));
+let alta=false;
+function pestana(v){
+  alta=v;$('acceso').classList.toggle('alta',v);
+  $('enviar').textContent=v?'Crear mi cuenta':'Entrar';
+}
+$('tEntrar').onclick=()=>pestana(false);
+$('tCrear').onclick=()=>pestana(true);
+$('enviar').onclick=()=>acceder(alta);
+$('acceso').onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')acceder(alta)};
+// Tarjetas de modalidad
+const INFO={clasico:'Sin peligros',trampas:'Pinchos',caza:'Te persiguen',extremo:'Todo junto',portal:'Portal falso',contra:'Mapa cambiante'};
+function marcarModo(){[...$('modos').children].forEach(b=>b.classList.toggle('activo',b.dataset.m===$('modo').value))}
+$('modos').append(...[...$('modo').options].map(o=>{
+  const b=document.createElement('button');
+  b.dataset.m=o.value;b.innerHTML=`${icono(o.value)}${o.text}<small>${INFO[o.value]}</small>`;
+  b.onclick=()=>{$('modo').value=o.value;marcarModo();libre()};
+  return b;
+}));
+marcarModo();
+$('invitado').onclick=()=>{yo=null;perfil=nuevoPerfil('Invitado');abrir()};
+$('salir').onclick=()=>{yo=perfil=null;pintar();$('app').hidden=true;$('acceso').hidden=false};
+$('nuevo').onclick=libre;
+$('modo').onchange=$('tam').onchange=e=>{e.target.blur();libre()};
+$('otra').onclick=reiniciar;
+$('sig').onclick=()=>nivel(lvl+1);
+const jugandoVista=()=>perfil&&!$('juego').hidden;
+addEventListener('keydown',e=>{
+  if(!jugandoVista())return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase(),atajo={s:'salto',p:'luz',r:'otra'}[k];
+  if(atajo){e.preventDefault();if(!e.repeat)$(atajo).click();return}
+  const d={arrowup:0,arrowright:1,arrowdown:2,arrowleft:3}[k];
+  if(d!==undefined){e.preventDefault();mover(d)}
+});
+// Mantener presionado repite el paso
+let repetir;
+const soltar=()=>{clearTimeout(repetir);clearInterval(repetir)};
+document.querySelectorAll('[data-d]').forEach(b=>{
+  const paso=()=>mover(+b.dataset.d);
+  b.onpointerdown=()=>{soltar();paso();repetir=setTimeout(()=>repetir=setInterval(paso,130),220)};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=soltar;
+  b.onclick=e=>{if(!e.detail)paso()};
+  b.oncontextmenu=e=>e.preventDefault();
+  b.style.userSelect=b.style.webkitUserSelect='none';
+});
+let toque;
+c.onpointerdown=e=>{toque=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{
+  if(!toque)return;
+  const dx=e.clientX-toque[0],dy=e.clientY-toque[1];
+  if(Math.max(Math.abs(dx),Math.abs(dy))<22)return;
+  mover(Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0));
+  toque=[e.clientX,e.clientY];
+};
+c.onpointerup=c.onpointercancel=()=>toque=null;
+let antes=performance.now();
+function bucle(ahora){
+  const dt=Math.min((ahora-antes)/1000,.1);antes=ahora;
+  if(jugandoVista()){
+    if(jugando&&!fin){
+      tiempo+=dt;
+      if(gigante)oleadas();
+      extras();
+      enemigos.forEach(e=>{
+        if(fin||tiempo<e.sale||tiempo<(e.prox||0))return;
+        const sig=ruta(e.i,y*n+x)[0];
+        if(sig!==undefined&&!arriba(sig)){e.i=sig;e.prox=tiempo+e.cada}
+      });
+      revisar();marcador();
+    }
+    dibujar();
+  }
+  requestAnimationFrame(bucle);
+}
+requestAnimationFrame(bucle);
+
+// Sincroniza las cuentas con la sesión de Claude del visitante (si está disponible)
+sync=(async()=>{
+  try{
+    const db=await claude.use('db'),us=await claude.use('user');
+    if(!db||!us)return;
+    const uid=await us.id();if(!uid)return;
+    const col=db.collection('data/users/'+uid+'/cuentas'),snap=await col.get(),loc=cargar(),ids=new Set();
+    snap.docs.forEach(d=>{
+      ids.add(d.id);
+      try{const p=JSON.parse(d.data().p);if(p.correo&&(!loc[p.correo]||(p.t||0)>(loc[p.correo].t||0)))loc[p.correo]=p}catch(e){}
+    });
+    memoria=loc;try{localStorage.setItem('labmix',JSON.stringify(loc))}catch(e){}
+    for(const [k,p] of Object.entries(loc)){const id=await idDe(k);if(!ids.has(id))await col.doc(id).set({p:JSON.stringify(p)})}
+    nube=col;
+    $('aviso').textContent='Tu cuenta se sincroniza con tu sesión de Claude en todos tus dispositivos.';
+  }catch(e){}
+})();
+</script>
+</body>
+</html>

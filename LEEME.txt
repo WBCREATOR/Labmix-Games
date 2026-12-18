@@ -1,0 +1,16 @@
+LABMIX - Laberinto: del HTML al APK (sin instalar nada)
+
+Necesitas un computador (GitHub no descomprime ZIP al subirlos desde el celular).
+
+1. Descomprime este ZIP.
+2. Crea una cuenta gratis en github.com y un repositorio nuevo (por ejemplo "labmix").
+3. En el repositorio: Add file > Upload files. Arrastra TODO el contenido de la carpeta
+   descomprimida (incluida la carpeta oculta .github) y pulsa Commit.
+   Si no ves .github en tu explorador de archivos, activa "mostrar archivos ocultos".
+4. Entra a la pestaña Actions. El flujo "Compilar APK" arranca solo (tarda unos 5 a 8 minutos).
+5. Al terminar, abre la ejecución y baja "LABMIX-apk" desde Artifacts. Dentro está app-debug.apk.
+6. Pasa el APK al celular e instálalo (Android pedirá permitir instalar apps externas).
+
+Notas:
+- El progreso se guarda solo en el celular donde instales la app.
+- Es un APK de pruebas (debug). Para subirlo a Google Play hay que firmarlo como "release".
